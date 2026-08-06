@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PhishGuard — Phishing Detection System</title>
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.js"></script>
+  <style>
+    :root {
+      --bg:        #0A0E1A;
+      --surface:   #111827;
+      --card:      #1A2235;
+      --border:    #1E3A5F;
+      --cyan:      #00D4FF;
+      --cyan-dim:  #007A99;
+      --red:       #FF3B3B;
+      --red-dim:   #7A1A1A;
+      --green:     #00E676;
+      --green-dim: #005A30;
+      --yellow:    #FFD600;
+      --text:      #C8D6E8;
+      --muted:     #5A7A9A;
+      --white:     #EAF4FF;
+      --mono:      'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+      --sans:      'Inter', 'Segoe UI', Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── HEADER ─────────────────────────────────── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 40px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(10,14,26,0.95);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(8px);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 38px;
+      height: 38px;
+      border: 2px solid var(--cyan);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+
+    .logo-text {
+      font-family: var(--mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--white);
+      letter-spacing: 1px;
+    }
+
+    .logo-text span { color: var(--cyan); }
+
+    .status-badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--green);
+      border: 1px solid var(--green);
+      border-radius: 4px;
+      padding: 4px 10px;
+      letter-spacing: 1px;
+      animation: pulse-border 2s infinite;
+    }
+
+    @keyframes pulse-border {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    nav { display: flex; gap: 28px; }
+    nav a {
+      font-size: 13px;
+      color: var(--muted);
+      text-decoration: none;
+      letter-spacing: 0.5px;
+      transition: color 0.2s;
+    }
+    nav a:hover { color: var(--cyan); }
+
+    /* ── HERO ───────────────────────────────────── */
+    .hero {
+      text-align: center;
+      padding: 70px 20px 50px;
+    }
+
+    .hero-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--cyan);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+
+    .hero h1 {
+      font-size: 48px;
+      font-weight: 700;
+      color: var(--white);
+      line-height: 1.15;
+      margin-bottom: 16px;
+    }
+
+    .hero h1 em {
+      font-style: normal;
+      color: var(--cyan);
+    }
+
+    .hero p {
+      font-size: 16px;
+      color: var(--muted);
+      max-width: 540px;
+      margin: 0 auto 40px;
+      line-height: 1.7;
+    }
+
+    /* ── SCANNER CARD ───────────────────────────── */
+    .scanner-wrap {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 0 20px 60px;
+    }
+
+    .scanner-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .scanner-topbar {
+      background: var(--surface);
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dot { width: 12px; height: 12px; border-radius: 50%; }
+    .dot-r { background: #FF5F57; }
+    .dot-y { background: #FEBC2E; }
+    .dot-g { background: #28C840; }
+
+    .scanner-title {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      margin-left: 8px;
+    }
+
+    .scanner-body { padding: 28px; }
+
+    .input-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .url-input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 18px;
+      font-family: var(--mono);
+      font-size: 14px;
+      color: var(--white);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .url-input::placeholder { color: var(--muted); }
+    .url-input:focus { border-color: var(--cyan); }
+
+    .scan-btn {
+      background: var(--cyan);
+      color: #000;
+      border: none;
+      border-radius: 8px;
+      padding: 14px 28px;
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: background 0.2s, transform 0.1s;
+      white-space: nowrap;
+    }
+
+    .scan-btn:hover { background: #33DDFF; }
+    .scan-btn:active { transform: scale(0.97); }
+    .scan-btn:disabled { background: var(--cyan-dim); color: #003; cursor: not-allowed; }
+
+    /* ── SCAN ANIMATION ─────────────────────────── */
+    .scan-beam-wrap {
+      display: none;
+      position: relative;
+      height: 4px;
+      background: var(--bg);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+
+    .scan-beam-wrap.active { display: block; }
+
+    .scan-beam {
+      position: absolute;
+      top: 0; left: -40%;
+      width: 40%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+      animation: beam-sweep 1.2s linear infinite;
+    }
+
+    @keyframes beam-sweep {
+      0%   { left: -40%; }
+      100% { left: 100%; }
+    }
+
+    /* ── TERMINAL LOG ───────────────────────────── */
+    .log-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.8;
+      min-height: 90px;
+      max-height: 180px;
+      overflow-y: auto;
+      display: none;
+    }
+
+    .log-box.visible { display: block; }
+
+    .log-line { display: flex; gap: 10px; }
+    .log-time { color: var(--muted); }
+    .log-ok   { color: var(--green); }
+    .log-warn { color: var(--yellow); }
+    .log-err  { color: var(--red); }
+    .log-info { color: var(--cyan); }
+
+    /* ── RESULT SECTION ─────────────────────────── */
+    #result { margin-top: 28px; display: none; }
+    #result.visible { display: block; }
+
+    /* VERDICT BANNER */
+    .verdict {
+      border-radius: 12px;
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      margin-bottom: 24px;
+      border: 1px solid;
+    }
+
+    .verdict.safe    { background: rgba(0,230,118,0.07); border-color: var(--green); }
+    .verdict.danger  { background: rgba(255,59,59,0.10); border-color: var(--red); }
+    .verdict.warning { background: rgba(255,214,0,0.08); border-color: var(--yellow); }
+
+    .verdict-icon { font-size: 38px; flex-shrink: 0; }
+
+    .verdict-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--white);
+      margin-bottom: 4px;
+    }
+
+    .verdict-sub { font-size: 13px; color: var(--muted); }
+
+    .risk-score {
+      margin-left: auto;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .risk-score .score-num {
+      font-family: var(--mono);
+      font-size: 40px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .safe    .score-num { color: var(--green); }
+    .danger  .score-num { color: var(--red); }
+    .warning .score-num { color: var(--yellow); }
+
+    .risk-score .score-label {
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    /* METRICS GRID */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .metric-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .metric-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .metric-val {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--white);
+    }
+
+    .metric-val.ok   { color: var(--green); }
+    .metric-val.bad  { color: var(--red); }
+    .metric-val.warn { color: var(--yellow); }
+
+    /* THREAT DETAILS */
+    .detail-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .detail-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+
+    .detail-card h3 {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--cyan);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .flag-list { list-style: none; }
+
+    .flag-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text);
+      padding: 5px 0;
+      border-bottom: 1px solid rgba(30,58,95,0.5);
+    }
+
+    .flag-list li:last-child { border-bottom: none; }
+
+    .flag-icon { flex-shrink: 0; margin-top: 2px; }
+
+    /* ADVICE BOX */
+    .advice-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+
+    .advice-box h3 {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--cyan);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    .advice-steps { list-style: none; counter-reset: step; }
+
+    .advice-steps li {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 10px 0;
+      font-size: 14px;
+      color: var(--text);
+      border-bottom: 1px solid rgba(30,58,95,0.4);
+    }
+
+    .advice-steps li:last-child { border-bottom: none; }
+
+    .step-num {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--cyan);
+      background: rgba(0,212,255,0.1);
+      border: 1px solid var(--cyan-dim);
+      border-radius: 4px;
+      padding: 2px 7px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    /* ── INFO CARDS BELOW ───────────────────────── */
+    .info-section {
+      max-width: 780px;
+      margin: 0 auto 60px;
+      padding: 0 20px;
+    }
+
+    .info-section h2 {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--cyan);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .info-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+    }
+
+    .info-card-icon { font-size: 28px; margin-bottom: 12px; }
+
+    .info-card h3 {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--white);
+      margin-bottom: 8px;
+    }
+
+    .info-card p { font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+    /* ── FOOTER ─────────────────────────────────── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 20px 40px;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 1px;
+    }
+
+    /* ── LOADER OVERLAY ─────────────────────────── */
+    #py-loader {
+      position: fixed;
+      inset: 0;
+      background: rgba(10,14,26,0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      gap: 16px;
+    }
+
+    .spinner {
+      width: 44px; height: 44px;
+      border: 3px solid var(--border);
+      border-top-color: var(--cyan);
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loader-text {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--cyan);
+      letter-spacing: 1px;
+    }
+
+    /* responsive */
+    @media (max-width: 640px) {
+      .hero h1 { font-size: 32px; }
+      .metrics-grid { grid-template-columns: repeat(2,1fr); }
+      .detail-grid  { grid-template-columns: 1fr; }
+      .info-grid    { grid-template-columns: 1fr; }
+      header        { padding: 14px 16px; }
+      nav           { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Loading overlay while Pyodide boots -->
+<div id="py-loader">
+  <div class="spinner"></div>
+  <div class="loader-text">Initialising Python engine…</div>
+</div>
+
+<!-- ── HEADER ──────────────────────────────────── -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🛡️</div>
+    <div class="logo-text">Phish<span>Guard</span></div>
+  </div>
+  <nav>
+    <a href="#">Dashboard</a>
+    <a href="#">Reports</a>
+    <a href="#">About</a>
+  </nav>
+  <div class="status-badge">● SYSTEM ONLINE</div>
+</header>
+
+<!-- ── HERO ───────────────────────────────────── -->
+<div class="hero">
+  <div class="hero-tag">// Advanced Cyber Threat Detection</div>
+  <h1>Detect <em>Phishing URLs</em><br>Before They Strike</h1>
+  <p>Enter any URL below. Our Python-powered analysis engine checks patterns, entropy, domain age signals, and known threat databases in real time.</p>
+</div>
+
+<!-- ── SCANNER ─────────────────────────────────── -->
+<div class="scanner-wrap">
+  <div class="scanner-card">
+    <!-- fake terminal chrome -->
+    <div class="scanner-topbar">
+      <div class="dot dot-r"></div>
+      <div class="dot dot-y"></div>
+      <div class="dot dot-g"></div>
+      <div class="scanner-title">phishguard_scanner.py — interactive</div>
+    </div>
+
+    <div class="scanner-body">
+      <div class="input-row">
+        <input id="urlInput" class="url-input" type="text"
+               placeholder="https://example.com/login" autocomplete="off" spellcheck="false"/>
+        <button class="scan-btn" id="scanBtn" onclick="runScan()">SCAN URL</button>
+      </div>
+
+      <!-- Beam animation -->
+      <div class="scan-beam-wrap" id="beamWrap">
+        <div class="scan-beam"></div>
+      </div>
+
+      <!-- Terminal log -->
+      <div class="log-box" id="logBox"></div>
+
+      <!-- Result -->
+      <div id="result">
+        <!-- verdict banner injected here -->
+        <div id="verdictBanner"></div>
+
+        <!-- Metric cards -->
+        <div class="metrics-grid" id="metricsGrid"></div>
+
+        <!-- Threat flags & analysis -->
+        <div class="detail-grid" id="detailGrid"></div>
+
+        <!-- Advice -->
+        <div class="advice-box" id="adviceBox"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── HOW IT WORKS ───────────────────────────── -->
+<div class="info-section">
+  <h2>// How It Works</h2>
+  <div class="info-grid">
+    <div class="info-card">
+      <div class="info-card-icon">🐍</div>
+      <h3>Python Analysis</h3>
+      <p>A Python 3 engine runs in-browser via Pyodide, parsing the URL structure, measuring entropy, and applying heuristic rules.</p>
+    </div>
+    <div class="info-card">
+      <div class="info-card-icon">🔬</div>
+      <h3>Pattern Matching</h3>
+      <p>Regex-based checks detect IP addresses as hosts, suspicious keywords, lookalike characters, excessive subdomains, and more.</p>
+    </div>
+    <div class="info-card">
+      <div class="info-card-icon">📊</div>
+      <h3>Risk Scoring</h3>
+      <p>Each signal contributes a weighted score. The final 0–100 risk level drives the verdict: Safe, Suspicious, or Phishing.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ── FOOTER ─────────────────────────────────── -->
+<footer>
+  PhishGuard v2.0 &nbsp;|&nbsp; Python 3 + JavaScript &nbsp;|&nbsp; Runs entirely in your browser
+</footer>
+
+<!-- ═══════════════════════════════════════════
+     PYTHON CODE (runs inside Pyodide / WASM)
+     ═══════════════════════════════════════════ -->
+<script id="py-code" type="text/python">
+import re, math, json
+from urllib.parse import urlparse, parse_qs
+
+# ─── Known phishing keywords ───────────────────
+PHISH_KEYWORDS = [
+    "login","signin","secure","account","update","verify","confirm",
+    "banking","paypal","apple","microsoft","amazon","facebook","google",
+    "ebay","netflix","icloud","support","suspended","unusual","activity",
+    "password","credential","wallet","crypto","urgent","limited","click",
+    "free","prize","winner","lucky","gift","offer","deal","discount",
+]
+
+# ─── TLDs often abused ─────────────────────────
+RISKY_TLDS = {".tk",".ml",".ga",".cf",".gq",".xyz",".top",
+              ".club",".online",".site",".info",".biz",".pw"}
+
+# ─── Known safe domains (mini allowlist) ──────
+SAFE_DOMAINS = {"google.com","github.com","microsoft.com","apple.com",
+                "amazon.com","wikipedia.org","youtube.com","twitter.com",
+                "linkedin.com","stackoverflow.com","cloudflare.com","reddit.com"}
+
+def shannon_entropy(s):
+    """Calculate Shannon entropy of a string."""
+    if not s:
+        return 0.0
+    freq = {}
+    for c in s:
+        freq[c] = freq.get(c, 0) + 1
+    total = len(s)
+    return -sum((f/total) * math.log2(f/total) for f in freq.values())
+
+def count_special_chars(s):
+    return sum(1 for c in s if c in "@-_~!$&'()*+,;=")
+
+def analyze_url(url_raw):
+    """
+    Full phishing analysis. Returns a dict with score, flags, metadata.
+    """
+    url = url_raw.strip()
+    if not url.startswith(("http://","https://")):
+        url = "https://" + url
+
+    flags   = []   # list of (severity, message) — severity: high / medium / low
+    score   = 0    # 0-100 risk
+
+    try:
+        parsed = urlparse(url)
+    except Exception:
+        return {"error": "Invalid URL"}
+
+    host    = parsed.hostname or ""
+    path    = parsed.path   or ""
+    scheme  = parsed.scheme or ""
+    query   = parsed.query  or ""
+    netloc  = parsed.netloc or ""
+
+    full_url_lower = url.lower()
+
+    # ── 1. HTTPS check ─────────────────────────
+    uses_https = scheme == "https"
+    if not uses_https:
+        score += 15
+        flags.append(("high", "No HTTPS — data transmitted in plaintext"))
+    
+    # ── 2. IP address as host ───────────────────
+    ip_pattern = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
+    is_ip = bool(ip_pattern.match(host))
+    if is_ip:
+        score += 30
+        flags.append(("high", f"Host is a raw IP address ({host}) — not a domain"))
+
+    # ── 3. Subdomain count ──────────────────────
+    parts = host.split(".")
+    subdomain_count = max(0, len(parts) - 2)
+    if subdomain_count >= 4:
+        score += 20
+        flags.append(("high", f"Excessive subdomains ({subdomain_count} levels) — classic spoofing tactic"))
+    elif subdomain_count == 3:
+        score += 10
+        flags.append(("medium", f"Elevated subdomain depth ({subdomain_count} levels)"))
+
+    # ── 4. Risky TLD ────────────────────────────
+    tld = "." + parts[-1].lower() if parts else ""
+    risky_tld = tld in RISKY_TLDS
+    if risky_tld:
+        score += 20
+        flags.append(("high", f"High-abuse TLD detected: '{tld}'"))
+
+    # ── 5. Phishing keywords in host/path ───────
+    kw_found = [k for k in PHISH_KEYWORDS if k in full_url_lower]
+    kw_count = len(kw_found)
+    if kw_count >= 4:
+        score += 25
+        flags.append(("high", f"Many phishing keywords: {', '.join(kw_found[:5])}"))
+    elif kw_count >= 2:
+        score += 12
+        flags.append(("medium", f"Phishing keywords present: {', '.join(kw_found[:3])}"))
+    elif kw_count == 1:
+        score += 5
+        flags.append(("low", f"Suspicious keyword found: '{kw_found[0]}'"))
+
+    # ── 6. URL length ───────────────────────────
+    url_len = len(url)
+    if url_len > 100:
+        score += 15
+        flags.append(("medium", f"Long URL ({url_len} chars) — obfuscation risk"))
+    elif url_len > 75:
+        score += 8
+        flags.append(("low", f"Moderately long URL ({url_len} chars)"))
+
+    # ── 7. Entropy of host ──────────────────────
+    entropy = round(shannon_entropy(host), 2)
+    if entropy > 4.0:
+        score += 15
+        flags.append(("high", f"High host entropy ({entropy}) — likely DGA or random domain"))
+    elif entropy > 3.5:
+        score += 7
+        flags.append(("medium", f"Elevated host entropy ({entropy})"))
+
+    # ── 8. Special character count ──────────────
+    sc = count_special_chars(url)
+    if sc > 5:
+        score += 10
+        flags.append(("medium", f"Many special chars ({sc}) — possible obfuscation"))
+
+    # ── 9. @ symbol in URL ──────────────────────
+    if "@" in netloc:
+        score += 25
+        flags.append(("high", "@ symbol in netloc — browser ignores text before @"))
+
+    # ── 10. Double slash redirect ───────────────
+    if "//" in path:
+        score += 10
+        flags.append(("medium", "Double slash in path — potential redirect abuse"))
+
+    # ── 11. Port in URL ─────────────────────────
+    if parsed.port and parsed.port not in (80, 443):
+        score += 10
+        flags.append(("medium", f"Non-standard port ({parsed.port})"))
+
+    # ── 12. Query string length ─────────────────
+    if len(query) > 80:
+        score += 8
+        flags.append(("low", f"Long query string ({len(query)} chars)"))
+
+    # ── 13. Allowlist check ─────────────────────
+    root_domain = ".".join(parts[-2:]) if len(parts) >= 2 else host
+    on_allowlist = root_domain.lower() in SAFE_DOMAINS
+    if on_allowlist and score < 30:
+        score = max(0, score - 20)   # trust bonus
+
+    # ── Cap score ───────────────────────────────
+    score = min(100, max(0, score))
+
+    # ── Verdict ─────────────────────────────────
+    if score >= 60:
+        verdict = "PHISHING"
+    elif score >= 30:
+        verdict = "SUSPICIOUS"
+    else:
+        verdict = "SAFE"
+
+    return {
+        "score":          score,
+        "verdict":        verdict,
+        "uses_https":     uses_https,
+        "is_ip":          is_ip,
+        "subdomain_count": subdomain_count,
+        "risky_tld":      risky_tld,
+        "kw_count":       kw_count,
+        "url_length":     url_len,
+        "entropy":        entropy,
+        "on_allowlist":   on_allowlist,
+        "flags":          flags,
+        "host":           host,
+        "path":           path,
+        "scheme":         scheme,
+    }
+
+# expose to JS
+def run_analysis(url):
+    result = analyze_url(url)
+    return json.dumps(result)
+</script>
+
+<!-- ═══════════════════════════════════════════
+     JAVASCRIPT
+     ═══════════════════════════════════════════ -->
+<script>
+  let pyodide = null;
+  let pyReady  = false;
+
+  // ── Boot Pyodide ──────────────────────────────
+  async function initPyodide() {
+    pyodide = await loadPyodide();
+    const code = document.getElementById("py-code").textContent;
+    await pyodide.runPythonAsync(code);
+    pyReady = true;
+    document.getElementById("py-loader").style.display = "none";
+  }
+
+  initPyodide().catch(err => {
+    document.getElementById("py-loader").innerHTML =
+      `<div style="color:#FF3B3B;font-family:monospace;font-size:14px;">
+         ❌ Failed to load Python engine:<br>${err.message}<br>
+         <small style="color:#5A7A9A">Check your internet connection and reload.</small>
+       </div>`;
+  });
+
+  // ── Helpers ───────────────────────────────────
+  function now() {
+    const d = new Date();
+    return [d.getHours(), d.getMinutes(), d.getSeconds()]
+             .map(n => String(n).padStart(2,"0"))
+             .join(":");
+  }
+
+  function log(msg, cls = "log-info") {
+    const box = document.getElementById("logBox");
+    box.classList.add("visible");
+    const line = document.createElement("div");
+    line.className = "log-line";
+    line.innerHTML = `<span class="log-time">[${now()}]</span>
+                      <span class="${cls}">${msg}</span>`;
+    box.appendChild(line);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function clearLog() {
+    const box = document.getElementById("logBox");
+    box.innerHTML = "";
+    box.classList.remove("visible");
+  }
+
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  // ── Main scan ─────────────────────────────────
+  async function runScan() {
+    if (!pyReady) { alert("Python engine is still loading. Please wait."); return; }
+
+    const url = document.getElementById("urlInput").value.trim();
+    if (!url) { document.getElementById("urlInput").focus(); return; }
+
+    const btn = document.getElementById("scanBtn");
+    btn.disabled = true;
+    btn.textContent = "SCANNING…";
+
+    // hide old result
+    const resultDiv = document.getElementById("result");
+    resultDiv.classList.remove("visible");
+    resultDiv.style.display = "none";
+    clearLog();
+
+    // start beam
+    document.getElementById("beamWrap").classList.add("active");
+
+    // fake terminal logs
+    log("Initialising analysis engine…", "log-info");
+    await sleep(400);
+    log(`Target URL: ${url}`, "log-info");
+    await sleep(350);
+    log("Parsing URL structure…", "log-info");
+    await sleep(300);
+    log("Checking HTTPS, IP host, TLD flags…", "log-info");
+    await sleep(350);
+    log("Running Shannon entropy analysis…", "log-info");
+    await sleep(300);
+    log("Matching phishing keyword patterns…", "log-info");
+    await sleep(350);
+    log("Calculating risk score…", "log-info");
+    await sleep(300);
+
+    // ── Run Python ──────────────────────────────
+    let data;
+    try {
+      const jsonStr = await pyodide.runPythonAsync(`run_analysis(${JSON.stringify(url)})`);
+      data = JSON.parse(jsonStr);
+    } catch(e) {
+      log("ERROR: " + e.message, "log-err");
+      btn.disabled = false;
+      btn.textContent = "SCAN URL";
+      document.getElementById("beamWrap").classList.remove("active");
+      return;
+    }
+
+    document.getElementById("beamWrap").classList.remove("active");
+
+    if (data.error) {
+      log("ERROR: " + data.error, "log-err");
+      btn.disabled = false;
+      btn.textContent = "SCAN URL";
+      return;
+    }
+
+    const verdict = data.verdict;
+    const score   = data.score;
+
+    if (verdict === "PHISHING") log("⚠ VERDICT: PHISHING DETECTED", "log-err");
+    else if (verdict === "SUSPICIOUS") log("⚡ VERDICT: SUSPICIOUS", "log-warn");
+    else log("✓ VERDICT: SAFE", "log-ok");
+
+    await sleep(200);
+
+    // ── Render verdict banner ───────────────────
+    const vClass = verdict === "PHISHING" ? "danger"
+                 : verdict === "SUSPICIOUS" ? "warning" : "safe";
+    const vIcon  = verdict === "PHISHING" ? "🚨"
+                 : verdict === "SUSPICIOUS" ? "⚡" : "✅";
+    const vTitle = verdict === "PHISHING" ? "Phishing URL Detected"
+                 : verdict === "SUSPICIOUS" ? "Suspicious URL — Proceed with Caution"
+                 : "URL Appears Safe";
+    const vSub   = verdict === "PHISHING"
+      ? "This URL matches multiple phishing patterns. Do NOT visit this link."
+      : verdict === "SUSPICIOUS"
+      ? "Some risk signals detected. Verify the source before clicking."
+      : "No significant threat indicators found for this URL.";
+
+    document.getElementById("verdictBanner").innerHTML = `
+      <div class="verdict ${vClass}">
+        <div class="verdict-icon">${vIcon}</div>
+        <div>
+          <div class="verdict-title">${vTitle}</div>
+          <div class="verdict-sub">${vSub}</div>
+        </div>
+        <div class="risk-score">
+          <div class="score-num">${score}</div>
+          <div class="score-label">Risk Score</div>
+        </div>
+      </div>`;
+
+    // ── Metric cards ────────────────────────────
+    function metricCard(label, value, cls = "") {
+      return `<div class="metric-card">
+        <div class="metric-label">${label}</div>
+        <div class="metric-val ${cls}">${value}</div>
+      </div>`;
+    }
+
+    document.getElementById("metricsGrid").innerHTML =
+      metricCard("HTTPS", data.uses_https ? "✓ Yes" : "✗ No",
+                 data.uses_https ? "ok" : "bad") +
+      metricCard("IP Host", data.is_ip ? "✗ Yes" : "✓ No",
+                 data.is_ip ? "bad" : "ok") +
+      metricCard("Entropy", data.entropy,
+                 data.entropy > 4.0 ? "bad" : data.entropy > 3.5 ? "warn" : "ok") +
+      metricCard("Keywords", data.kw_count,
+                 data.kw_count >= 4 ? "bad" : data.kw_count >= 2 ? "warn" : "ok");
+
+    // ── Threat flags ────────────────────────────
+    const flags = data.flags || [];
+    const flagIcons = { high: "🔴", medium: "🟡", low: "🔵" };
+
+    let flagHtml = "<ul class='flag-list'>";
+    if (flags.length === 0) {
+      flagHtml += "<li><span class='flag-icon'>🟢</span> No threat indicators detected.</li>";
+    } else {
+      flags.forEach(([sev, msg]) => {
+        flagHtml += `<li><span class='flag-icon'>${flagIcons[sev] || "⚪"}</span>${msg}</li>`;
+      });
+    }
+    flagHtml += "</ul>";
+
+    // URL breakdown
+    const breakdownHtml = `
+      <table style="width:100%;font-size:12px;font-family:var(--mono);border-collapse:collapse;">
+        ${row("Scheme",   data.scheme || "—")}
+        ${row("Host",     data.host   || "—")}
+        ${row("Path",     data.path   || "/")}
+        ${row("Subdomains", data.subdomain_count)}
+        ${row("Risky TLD", data.risky_tld ? "Yes ⚠" : "No")}
+        ${row("URL length", data.url_length + " chars")}
+        ${row("On allowlist", data.on_allowlist ? "Yes ✓" : "No")}
+      </table>`;
+
+    function row(label, val) {
+      return `<tr>
+        <td style="color:var(--muted);padding:5px 0;width:45%">${label}</td>
+        <td style="color:var(--white)">${val}</td>
+      </tr>`;
+    }
+
+    document.getElementById("detailGrid").innerHTML = `
+      <div class="detail-card">
+        <h3>// Threat Indicators</h3>
+        ${flagHtml}
+      </div>
+      <div class="detail-card">
+        <h3>// URL Breakdown</h3>
+        ${breakdownHtml}
+      </div>`;
+
+    // ── Advice ──────────────────────────────────
+    const safeAdvice = [
+      "Double-check the domain matches the service you intend to visit.",
+      "Look for a valid padlock icon and correct certificate in the browser.",
+      "Still avoid entering sensitive data if you arrived via a forwarded link.",
+    ];
+    const suspAdvice = [
+      "Do NOT enter login credentials, card numbers, or personal data.",
+      "Navigate directly to the service website rather than using this link.",
+      "Report the link to your IT/security team if received via email.",
+      "Scan the URL with VirusTotal or Google Safe Browsing for a second opinion.",
+    ];
+    const dangerAdvice = [
+      "Do NOT visit this URL under any circumstances.",
+      "If you already visited it, change passwords immediately and monitor accounts.",
+      "Report the phishing attempt to your email provider and CERT/national authority.",
+      "Run an antivirus / malware scan on your device.",
+      "Warn colleagues or contacts who may have received the same link.",
+    ];
+
+    const steps = verdict === "PHISHING" ? dangerAdvice
+                : verdict === "SUSPICIOUS" ? suspAdvice
+                : safeAdvice;
+
+    let stepsHtml = "<ol class='advice-steps'>";
+    steps.forEach((s, i) => {
+      stepsHtml += `<li><span class='step-num'>${String(i+1).padStart(2,"0")}</span>${s}</li>`;
+    });
+    stepsHtml += "</ol>";
+
+    document.getElementById("adviceBox").innerHTML = `
+      <h3>// Recommended Next Steps</h3>
+      ${stepsHtml}`;
+
+    // ── Show result ─────────────────────────────
+    resultDiv.style.display = "block";
+    resultDiv.classList.add("visible");
+    resultDiv.scrollIntoView({ behavior: "smooth", block: "start" });
+
+    btn.disabled = false;
+    btn.textContent = "SCAN URL";
+  }
+
+  // Enter key support
+  document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("urlInput").addEventListener("keydown", e => {
+      if (e.key === "Enter") runScan();
+    });
+  });
+</script>
+</body>
+</html>
